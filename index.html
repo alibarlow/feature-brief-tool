@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feature Brief Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+  :root {
+    --brand: #1B3A5C;
+    --brand-light: #2D5F8A;
+    --accent: #F4A91C;
+    --surface: #F8F9FC;
+    --border: #E2E8F0;
+    --text: #1A202C;
+    --muted: #64748B;
+    --success: #22C55E;
+    --danger: #EF4444;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--surface);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--brand);
+    color: white;
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  header h1 { font-size: 1.2rem; font-weight: 700; }
+  header p { font-size: 0.78rem; opacity: 0.65; margin-top: 2px; }
+
+  .container { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* Progress */
+  .progress-wrap {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+
+  .progress-steps {
+    display: flex;
+  }
+
+  .pstep {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 14px 6px 12px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: default;
+    position: relative;
+    transition: color 0.2s;
+  }
+
+  .pstep:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 22%; height: 56%;
+    width: 1px; background: var(--border);
+  }
+
+  .pstep .n {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 800;
+    background: white;
+    transition: all 0.2s;
+  }
+
+  .pstep.active { color: var(--brand); }
+  .pstep.active .n { background: var(--brand); border-color: var(--brand); color: white; }
+  .pstep.done { color: var(--success); }
+  .pstep.done .n { background: var(--success); border-color: var(--success); color: white; }
+
+  /* Cards */
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px;
+    margin-bottom: 16px;
+  }
+
+  .card-title { font-size: 1.05rem; font-weight: 700; color: var(--brand); margin-bottom: 6px; }
+  .card-sub { font-size: 0.83rem; color: var(--muted); line-height: 1.55; margin-bottom: 18px; }
+
+  /* Inputs */
+  label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 13px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    color: var(--text);
+    background: white;
+    transition: border-color 0.15s;
+    resize: vertical;
+  }
+
+  input[type="text"]:focus, textarea:focus {
+    outline: none;
+    border-color: var(--brand-light);
+    box-shadow: 0 0 0 3px rgba(45,95,138,0.1);
+  }
+
+  .field { margin-bottom: 16px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    border-radius: 8px; font-size: 0.86rem; font-weight: 700;
+    cursor: pointer; border: none; transition: all 0.15s;
+    font-family: inherit;
+  }
+  .btn-primary { background: var(--brand); color: white; }
+  .btn-primary:hover { background: var(--brand-light); }
+  .btn-secondary { background: white; color: var(--brand); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--brand); background: #F0F5FA; }
+  .btn-claude { background: #D97706; color: white; }
+  .btn-claude:hover { background: #B45309; }
+  .btn-success { background: #16A34A; color: white; }
+  .btn-success:hover { background: #15803D; }
+  .btn-sm { padding: 7px 13px; font-size: 0.78rem; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+  /* Tabs */
+  .tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 18px; gap: 2px; }
+  .tab { padding: 9px 18px; font-size: 0.83rem; font-weight: 700; cursor: pointer; border: none; background: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; font-family: inherit; }
+  .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 30px; text-align: center; cursor: pointer;
+    transition: all 0.2s; color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .upload-zone:hover, .upload-zone.dragover { border-color: var(--brand-light); background: #F0F5FA; color: var(--brand); }
+  .upload-zone strong { display: block; font-size: 0.9rem; margin: 8px 0 3px; color: var(--text); }
+  .upload-zone span { font-size: 0.78rem; }
+  input[type="file"] { display: none; }
+
+  /* Section accordion */
+  .section-block { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px; background: #F8FAFC; cursor: pointer;
+    border-bottom: 1px solid transparent; user-select: none;
+    transition: background 0.15s;
+  }
+  .section-header:hover { background: #EFF4FA; }
+  .section-header.open { border-bottom-color: var(--border); }
+
+  .section-header-left { display: flex; align-items: center; gap: 11px; }
+
+  .section-num {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: var(--brand); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 800; flex-shrink: 0;
+  }
+
+  .section-name { font-size: 0.9rem; font-weight: 700; }
+  .section-fill { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .section-fill.has { color: var(--success); }
+
+  .section-chev { transition: transform 0.2s; color: var(--muted); flex-shrink: 0; }
+  .section-chev.open { transform: rotate(180deg); }
+
+  .section-body { padding: 18px; display: none; }
+  .section-body.open { display: block; }
+
+  /* Alerts */
+  .alert { border-radius: 8px; padding: 11px 14px; font-size: 0.82rem; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+  .alert-blue { background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; }
+  .alert-green { background: #F0FDF4; border: 1px solid #BBF7D0; color: #166534; }
+  .alert-warn { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+
+  /* Prompt output */
+  .prompt-box {
+    background: #0F172A;
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .prompt-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px;
+    background: #1E293B;
+    border-bottom: 1px solid #334155;
+  }
+
+  .prompt-toolbar span { font-size: 0.75rem; color: #94A3B8; font-family: monospace; }
+
+  .prompt-text {
+    padding: 20px;
+    font-size: 0.82rem;
+    font-family: 'Consolas', 'Monaco', monospace;
+    color: #E2E8F0;
+    white-space: pre-wrap;
+    max-height: 380px;
+    overflow-y: auto;
+    line-height: 1.6;
+  }
+
+  /* Steps for Claude.ai instructions */
+  .steps-list { list-style: none; padding: 0; }
+  .steps-list li {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  .steps-list li:last-child { border-bottom: none; }
+  .step-badge {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--brand); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 800; flex-shrink: 0; margin-top: 1px;
+  }
+  .steps-list li strong { display: block; margin-bottom: 2px; }
+  .steps-list li .sub { font-size: 0.78rem; color: var(--muted); }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 580px) {
+    .container { padding: 14px; }
+    .card { padding: 16px; }
+    header { padding: 14px 18px; }
+    .pstep span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+    <rect width="30" height="30" rx="7" fill="rgba(255,255,255,0.12)"/>
+    <path d="M7 9h16M7 15h10M7 21h12" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="23" cy="21" r="4.5" fill="#F4A91C"/>
+    <path d="M21.5 21l1.2 1.2L25 19.5" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div>
+    <h1>Feature Brief Generator</h1>
+    <p>Structured wizard → ready-to-use AI prompt → paste into Claude.ai</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Progress -->
+  <div class="progress-wrap">
+    <div class="progress-steps">
+      <div class="pstep active" id="pd0"><div class="n">1</div><span>Input</span></div>
+      <div class="pstep" id="pd1"><div class="n">2</div><span>Questions</span></div>
+      <div class="pstep" id="pd2"><div class="n">3</div><span>Generate prompt</span></div>
+      <div class="pstep" id="pd3"><div class="n">4</div><span>Paste &amp; get brief</span></div>
+    </div>
+  </div>
+
+  <!-- Step 0: Input -->
+  <div id="step-0">
+    <div class="card">
+      <div class="card-title">Start with your existing content</div>
+      <div class="card-sub">Paste a Confluence page, a discovery doc, an email thread — anything that describes the feature. We'll use it to pre-fill the questions. Or skip straight to the questions if you're starting fresh.</div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('paste', this)">Paste text / Confluence</button>
+        <button class="tab" onclick="switchTab('upload', this)">Upload Word doc</button>
+      </div>
+
+      <div id="tab-paste" class="tab-panel active">
+        <div class="field">
+          <label for="pasteInput">Paste your content here</label>
+          <textarea id="pasteInput" rows="12" placeholder="Paste anything — Confluence page body, product brief, epic description, discovery notes, emails...&#10;&#10;Tip: In Confluence, select all text on the page (Ctrl+A) and paste it here."></textarea>
+        </div>
+      </div>
+
+      <div id="tab-upload" class="tab-panel">
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <svg width="34" height="34" viewBox="0 0 34 34" fill="none"><rect x="3" y="5" width="20" height="25" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M19 5v7h8" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="19" y="5" width="8" height="7" rx="1" stroke="currentColor" stroke-width="1.7"/><path d="M25 23l3-3 3 3M28 20v9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong>Click to choose or drag & drop</strong>
+          <span>.docx Word documents only</span>
+        </div>
+        <input type="file" id="fileInput" accept=".docx" onchange="handleFileUpload(event)">
+        <div id="uploadStatus"></div>
+        <div id="uploadPreview" class="hidden">
+          <div class="field">
+            <label>Extracted text (editable)</label>
+            <textarea id="uploadText" rows="10"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="handleInputContinue()">
+          Continue with this content
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M3 7.5h9M8 4l4 3.5L8 11" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn btn-secondary" onclick="skipInput()">Skip — start fresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 1: Questions -->
+  <div id="step-1" class="hidden">
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-title">Answer the questions below</div>
+      <div class="card-sub" id="questionsIntro">Fill in as much or as little as you know. Required fields are marked — everything else is optional but makes the brief richer. When you're done, click <strong>Build my prompt</strong>.</div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="buildPrompt()">
+        Build my prompt
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M3 7.5h9M8 4l4 3.5L8 11" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn btn-secondary" onclick="goTo(0)">Back</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Generated prompt -->
+  <div id="step-2" class="hidden">
+    <div class="card">
+      <div class="card-title">Your prompt is ready</div>
+      <div class="card-sub">Copy the prompt below, then open Claude.ai and paste it. Claude will generate your complete Feature Brief.</div>
+
+      <div class="prompt-box">
+        <div class="prompt-toolbar">
+          <span>feature-brief-prompt.txt</span>
+          <button class="btn btn-sm" id="copyBtn" onclick="copyPrompt()" style="background:#334155;color:#E2E8F0;border:none;padding:6px 12px;border-radius:6px;font-size:0.75rem;cursor:pointer;font-family:inherit;font-weight:600;">
+            Copy prompt
+          </button>
+        </div>
+        <div class="prompt-text" id="promptOutput"></div>
+      </div>
+
+      <div class="alert alert-green" style="margin-top:0">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#166534" stroke-width="1.5"/><path d="M5 8l2 2 4-4" stroke="#166534" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Prompt copied! Now open Claude.ai in a new tab and paste it.
+      </div>
+
+      <div class="btn-row">
+        <a href="https://claude.ai" target="_blank" rel="noopener" class="btn btn-claude" onclick="copyPrompt()">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 2h11v11H2zM6 9l2-4 2 4M5.5 8h5" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Copy &amp; open Claude.ai
+        </a>
+        <button class="btn btn-secondary" onclick="goTo(1)">Edit answers</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="font-size:0.95rem">What to do in Claude.ai</div>
+      <ol class="steps-list">
+        <li>
+          <div class="step-badge">1</div>
+          <div>
+            <strong>Sign in or create a free account</strong>
+            <span class="sub">claude.ai — free account works fine for this</span>
+          </div>
+        </li>
+        <li>
+          <div class="step-badge">2</div>
+          <div>
+            <strong>Start a new conversation</strong>
+            <span class="sub">Click "New chat" or the pencil icon</span>
+          </div>
+        </li>
+        <li>
+          <div class="step-badge">3</div>
+          <div>
+            <strong>Paste the prompt and send</strong>
+            <span class="sub">Ctrl+V (or Cmd+V on Mac) to paste, then press Enter</span>
+          </div>
+        </li>
+        <li>
+          <div class="step-badge">4</div>
+          <div>
+            <strong>Copy the output into Confluence or Word</strong>
+            <span class="sub">Claude will produce a formatted Markdown brief — paste it anywhere</span>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ====================================================
+// Sections definition
+// ====================================================
+const SECTIONS = [
+  {
+    id: 'overview', num: '01', name: 'Feature Overview',
+    fields: [
+      { id: 'feature_name', label: 'Feature name', type: 'text', placeholder: 'e.g. Bulk Timesheet Approval', required: true },
+      { id: 'one_liner', label: 'One-line description', type: 'text', placeholder: 'e.g. Allow managers to approve multiple timesheets in a single action', required: true,
+        hint: 'Complete the sentence: "This feature lets users…"' },
+      { id: 'author', label: 'Author / Product owner', type: 'text', placeholder: 'e.g. Alison Barlow', required: false },
+      { id: 'date', label: 'Target date or quarter', type: 'text', placeholder: 'e.g. Q3 2025 / July 2025', required: false },
+      { id: 'product_area', label: 'Product area / team', type: 'text', placeholder: 'e.g. Workforce Management — Scheduling', required: false },
+    ]
+  },
+  {
+    id: 'problem', num: '02', name: 'Problem Statement',
+    fields: [
+      { id: 'problem_statement', label: 'What problem does this solve?', type: 'textarea', rows: 4, required: true,
+        placeholder: 'Describe the core problem from the user\'s perspective.\ne.g. Managers with large teams spend 45+ minutes every pay period approving timesheets one-by-one, which is error-prone and causes payroll delays.',
+        hint: 'Be specific about the pain — avoid vague phrases like "improve efficiency"' },
+      { id: 'who_has_problem', label: 'Who experiences this problem?', type: 'text', required: true,
+        placeholder: 'e.g. Operations managers in businesses with 50+ employees, particularly in retail and hospitality',
+        hint: 'Name the role, context, and scale where possible' },
+      { id: 'current_workaround', label: 'How do users currently work around it?', type: 'textarea', rows: 3, required: false,
+        placeholder: 'e.g. They click through 80 individual records, or export to Excel and batch-update outside the system' },
+    ]
+  },
+  {
+    id: 'business', num: '03', name: 'Business Case',
+    fields: [
+      { id: 'strategic_fit', label: 'How does this fit our strategy / OKRs?', type: 'textarea', rows: 3, required: false,
+        placeholder: 'Link to company goals, product pillars, or strategic themes\ne.g. Supports the "Reduce admin burden" pillar from our 2025 product strategy' },
+      { id: 'impact', label: 'Expected business impact', type: 'textarea', rows: 3, required: false,
+        placeholder: 'Revenue, retention, cost savings, NPS, competitive positioning — be as specific as you can\ne.g. Estimated to reduce payroll errors by 30%, saving approx £50k/year across our top 100 accounts' },
+      { id: 'why_now', label: 'Why build this now?', type: 'textarea', rows: 3, required: false,
+        placeholder: 'Urgency drivers — customer commitment, competitor shipping, regulation, high-volume support tickets, contract requirement...' },
+    ]
+  },
+  {
+    id: 'goals', num: '04', name: 'Goals & Success Metrics',
+    fields: [
+      { id: 'goals', label: 'What does success look like?', type: 'textarea', rows: 4, required: true,
+        placeholder: 'e.g.\n• Managers can approve 50 timesheets in under 2 minutes\n• 80% adoption among eligible managers within 3 months of launch\n• Payroll error rate drops by 25%',
+        hint: 'Use bullet points. Make them measurable where possible.' },
+      { id: 'metrics', label: 'Key metrics / KPIs we\'ll track', type: 'textarea', rows: 3, required: false,
+        placeholder: 'e.g. Time to complete bulk approval, adoption rate, number of payroll corrections raised' },
+      { id: 'anti_goals', label: 'What does NOT count as success?', type: 'textarea', rows: 2, required: false,
+        placeholder: 'e.g. A solution that only works for managers with fewer than 10 employees, or one that requires an admin to set up per site' },
+    ]
+  },
+  {
+    id: 'users', num: '05', name: 'Target Users',
+    fields: [
+      { id: 'primary_users', label: 'Primary users', type: 'textarea', rows: 3, required: true,
+        placeholder: 'Who is the main audience? Describe their role, day-to-day context, and what they\'re trying to achieve.\ne.g. Operations managers at multi-site retail businesses who manage weekly timesheets for 20–200 employees' },
+      { id: 'secondary_users', label: 'Secondary users / affected stakeholders', type: 'textarea', rows: 2, required: false,
+        placeholder: 'Others who interact with or are affected by this feature\ne.g. HR admins who audit approved timesheets, employees whose timesheets are being approved' },
+    ]
+  },
+  {
+    id: 'stories', num: '06', name: 'User Stories',
+    fields: [
+      { id: 'user_stories', label: 'Key user stories', type: 'textarea', rows: 7, required: true,
+        placeholder: 'As a [role], I want to [action] so that [outcome].\n\ne.g.\n• As an operations manager, I want to select all timesheets from a date range and approve them in one click, so that I can complete payroll prep in under 5 minutes.\n• As an HR admin, I want to see which timesheets were bulk-approved and by whom, so that I have a clear audit trail.',
+        hint: 'Include your 3–5 most important stories. More is fine.' },
+    ]
+  },
+  {
+    id: 'solution', num: '07', name: 'Proposed Solution',
+    fields: [
+      { id: 'solution_overview', label: 'High-level solution approach', type: 'textarea', rows: 4, required: true,
+        placeholder: 'Describe what we\'ll build at a conceptual level. Avoid detailed technical specs — focus on what the user experiences.\ne.g. A checkbox selection system on the timesheet list view, with a persistent action bar that appears when items are selected, offering "Approve all selected" and "Reject all selected" actions with a confirmation step.' },
+      { id: 'key_flows', label: 'Key user flows / journeys', type: 'textarea', rows: 4, required: false,
+        placeholder: 'Walk through the main interactions step by step\ne.g.\n1. Manager opens timesheet list\n2. Filters by date range / status\n3. Selects individual rows or "Select all"\n4. Clicks "Approve selected" in action bar\n5. Confirmation modal shows count\n6. Confirms → all timesheets approved, count badge updates' },
+      { id: 'design_notes', label: 'Design / UX notes', type: 'textarea', rows: 3, required: false,
+        placeholder: 'UX constraints, design patterns to follow, Figma links, accessibility requirements...' },
+    ]
+  },
+  {
+    id: 'scope', num: '08', name: 'Scope',
+    fields: [
+      { id: 'in_scope', label: 'In scope — what IS included in this release', type: 'textarea', rows: 4, required: true,
+        placeholder: 'Be explicit — list each capability we\'re committing to\ne.g.\n• Bulk approve timesheets from list view\n• Bulk reject with a mandatory reason field\n• Audit log of bulk actions\n• Works on web (desktop)',
+        hint: 'Explicit scope prevents "but I thought it included…" conversations' },
+      { id: 'out_of_scope', label: 'Out of scope — explicitly NOT in this release', type: 'textarea', rows: 4, required: true,
+        placeholder: 'e.g.\n• Mobile app support (Phase 2)\n• Bulk edit of timesheet hours\n• Approving timesheets across different pay periods in one action\n• Integration with third-party payroll systems',
+        hint: 'This section is as important as in-scope — it manages stakeholder expectations' },
+      { id: 'future_phases', label: 'Future phases / ideas for later', type: 'textarea', rows: 3, required: false,
+        placeholder: 'What might come in Phase 2 or future sprints?\ne.g. Mobile bulk approval, scheduled auto-approval rules, delegation to deputies' },
+    ]
+  },
+  {
+    id: 'deps', num: '09', name: 'Dependencies & Risks',
+    fields: [
+      { id: 'technical_deps', label: 'Technical dependencies', type: 'textarea', rows: 3, required: false,
+        placeholder: 'APIs, services, platform capabilities, or infrastructure changes needed before or during delivery' },
+      { id: 'team_deps', label: 'Team / stakeholder dependencies', type: 'textarea', rows: 3, required: false,
+        placeholder: 'Other teams we need, decisions we\'re waiting on, approvals required\ne.g. Security sign-off on bulk action audit logging, legal review of data retention' },
+      { id: 'risks', label: 'Risks & mitigations', type: 'textarea', rows: 4, required: false,
+        placeholder: 'Format: Risk → Mitigation\ne.g.\n• Risk: Low adoption if the UX is too different from current flow → Mitigation: Usability testing with 5 managers before dev\n• Risk: Performance with 1000+ timesheets selected → Mitigation: Server-side batch processing with progress indicator' },
+    ]
+  },
+  {
+    id: 'timeline', num: '10', name: 'Timeline',
+    fields: [
+      { id: 'timeline', label: 'Key milestones', type: 'textarea', rows: 5, required: false,
+        placeholder: 'e.g.\n• Discovery & design: Aug 2025\n• Dev start: Sep 2025\n• Beta with 3 customers: Nov 2025\n• General availability: Jan 2026' },
+      { id: 'constraints', label: 'Hard deadline constraints', type: 'textarea', rows: 2, required: false,
+        placeholder: 'Customer commitments, regulatory dates, conference demos, contract renewal windows...' },
+    ]
+  },
+  {
+    id: 'open', num: '11', name: 'Open Questions',
+    fields: [
+      { id: 'open_questions', label: 'Questions still to be answered or decisions needed', type: 'textarea', rows: 5, required: false,
+        placeholder: 'Things that need to be validated, decided, or clarified before or during delivery\ne.g.\n• Do we allow bulk approval across different pay periods in v1?\n• What happens if a timesheet is locked mid-bulk-action — error on that one only, or roll back all?\n• Should the feature be gated to specific roles only, or available to all users with timesheet access?' },
+    ]
+  },
+];
+
+// ====================================================
+// State
+// ====================================================
+let inputText = '';
+let extractedData = {};
+
+// ====================================================
+// Navigation
+// ====================================================
+function goTo(n) {
+  for (let i = 0; i <= 3; i++) {
+    const el = document.getElementById(`step-${i}`);
+    if (el) el.classList.add('hidden');
+    const dot = document.getElementById(`pd${i}`);
+    if (dot) {
+      dot.classList.remove('active', 'done');
+      if (i < n) dot.classList.add('done');
+    }
+  }
+  const stepEl = document.getElementById(`step-${n}`);
+  if (stepEl) stepEl.classList.remove('hidden');
+  const dotEl = document.getElementById(`pd${n}`);
+  if (dotEl) dotEl.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ====================================================
+// Step 0: Input
+// ====================================================
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('dragover'); }
+function handleDragLeave() { document.getElementById('uploadZone').classList.remove('dragover'); }
+function handleDrop(e) { e.preventDefault(); document.getElementById('uploadZone').classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) processFile(f); }
+function handleFileUpload(e) { const f = e.target.files[0]; if (f) processFile(f); }
+
+function processFile(file) {
+  if (!file.name.endsWith('.docx')) {
+    document.getElementById('uploadStatus').innerHTML = '<div class="alert alert-warn">Please upload a .docx Word document.</div>';
+    return;
+  }
+  document.getElementById('uploadStatus').innerHTML = '<div class="alert alert-blue">Reading document…</div>';
+  const reader = new FileReader();
+  reader.onload = e => {
+    mammoth.extractRawText({ arrayBuffer: e.target.result })
+      .then(result => {
+        document.getElementById('uploadText').value = result.value;
+        document.getElementById('uploadPreview').classList.remove('hidden');
+        document.getElementById('uploadStatus').innerHTML = `<div class="alert alert-green"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#166534" stroke-width="1.5"/><path d="M5 8l2 2 4-4" stroke="#166534" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Document read — ${result.value.length.toLocaleString()} characters extracted.</div>`;
+      })
+      .catch(err => {
+        document.getElementById('uploadStatus').innerHTML = `<div class="alert alert-warn">Failed to read document: ${err.message}</div>`;
+      });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function getInputText() {
+  const active = document.querySelector('.tab-panel.active');
+  return active.id === 'tab-paste'
+    ? document.getElementById('pasteInput').value.trim()
+    : document.getElementById('uploadText').value.trim();
+}
+
+function handleInputContinue() {
+  inputText = getInputText();
+  extractedData = inputText ? extractFromText(inputText) : {};
+  renderSections();
+  goTo(1);
+}
+
+function skipInput() {
+  inputText = '';
+  extractedData = {};
+  renderSections();
+  goTo(1);
+}
+
+// ====================================================
+// Simple heuristic extraction (no AI needed)
+// ====================================================
+function extractFromText(text) {
+  const d = {};
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+  // Feature name: look for title-like line at top
+  const firstHeading = lines.find(l => l.length < 80 && !l.includes('.') && l === l.replace(/[^\w\s\-\/&:]/g, l));
+  if (firstHeading && firstHeading.length > 3) d.feature_name = firstHeading.replace(/^#+\s*/, '').trim();
+
+  // Problem statement: look for text after "problem" keyword
+  d.problem_statement = extractAfterKeyword(text, ['problem statement', 'problem', 'challenge', 'pain point', 'issue'], 400);
+  d.goals = extractAfterKeyword(text, ['goals', 'objectives', 'success criteria', 'kpis', 'metrics', 'success looks like'], 400);
+  d.user_stories = extractAfterKeyword(text, ['user stories', 'user story', 'as a', 'jobs to be done', 'jtbd'], 600);
+  d.in_scope = extractAfterKeyword(text, ['in scope', 'included', 'in this release', 'what we\'re building'], 400);
+  d.out_of_scope = extractAfterKeyword(text, ['out of scope', 'not included', 'excluded', 'not in this release'], 400);
+  d.risks = extractAfterKeyword(text, ['risks', 'risk', 'dependencies', 'blockers'], 400);
+  d.timeline = extractAfterKeyword(text, ['timeline', 'milestones', 'roadmap', 'schedule', 'delivery'], 300);
+  d.open_questions = extractAfterKeyword(text, ['open questions', 'questions', 'to be decided', 'tbd', 'unknowns'], 400);
+  d.primary_users = extractAfterKeyword(text, ['target users', 'users', 'personas', 'audience', 'who is this for'], 300);
+  d.solution_overview = extractAfterKeyword(text, ['proposed solution', 'solution', 'approach', 'overview', 'what we\'re building'], 500);
+  d.why_now = extractAfterKeyword(text, ['why now', 'urgency', 'timing', 'opportunity', 'drivers'], 300);
+
+  // Remove keys with very short values
+  Object.keys(d).forEach(k => { if (d[k] && d[k].length < 10) delete d[k]; });
+
+  return d;
+}
+
+function extractAfterKeyword(text, keywords, maxLen) {
+  const lower = text.toLowerCase();
+  for (const kw of keywords) {
+    const idx = lower.indexOf(kw);
+    if (idx === -1) continue;
+    // Find next newline after keyword
+    const start = text.indexOf('\n', idx);
+    if (start === -1) continue;
+    const chunk = text.slice(start + 1, start + 1 + maxLen).trim();
+    if (chunk.length > 15) return chunk;
+  }
+  return '';
+}
+
+// ====================================================
+// Step 1: Sections
+// ====================================================
+function renderSections() {
+  const container = document.getElementById('sectionsContainer');
+  container.innerHTML = '';
+
+  const hasData = Object.values(extractedData).some(v => v);
+  document.getElementById('questionsIntro').innerHTML = hasData
+    ? 'We\'ve pre-filled some fields from your input — review them and fill any gaps. Required fields are marked <span style="color:var(--danger)">*</span>. Click any section heading to expand it.'
+    : 'Fill in each section — required fields are marked <span style="color:var(--danger)">*</span>. Click a section heading to open it.';
+
+  SECTIONS.forEach((section, idx) => {
+    const isFirst = idx === 0;
+    const filledCount = section.fields.filter(f => extractedData[f.id] && extractedData[f.id].length > 0).length;
+    const hasRequired = section.fields.some(f => f.required);
+
+    const fieldsHTML = section.fields.map(f => {
+      const val = (extractedData[f.id] || '');
+      const req = f.required ? '<span style="color:var(--danger)"> *</span>' : '';
+      const hintHTML = f.hint ? `<div class="hint">${f.hint}</div>` : '';
+      if (f.type === 'textarea') {
+        return `<div class="field"><label>${f.label}${req}</label><textarea id="f_${f.id}" rows="${f.rows||4}" placeholder="${esc(f.placeholder||'')}">${esc2(val)}</textarea>${hintHTML}</div>`;
+      }
+      return `<div class="field"><label>${f.label}${req}</label><input type="text" id="f_${f.id}" value="${esc(val)}" placeholder="${esc(f.placeholder||'')}"><div>${hintHTML}</div></div>`;
+    }).join('');
+
+    const statusText = filledCount > 0 ? `${filledCount} of ${section.fields.length} pre-filled` : (hasRequired ? 'Required fields inside' : 'Optional');
+    const statusClass = filledCount > 0 ? 'has' : '';
+
+    const block = document.createElement('div');
+    block.className = 'section-block';
+    block.innerHTML = `
+      <div class="section-header${isFirst ? ' open' : ''}" onclick="toggleSec(this)">
+        <div class="section-header-left">
+          <div class="section-num">${section.num}</div>
+          <div>
+            <div class="section-name">${section.name}</div>
+            <div class="section-fill ${statusClass}">${statusText}</div>
+          </div>
+        </div>
+        <svg class="section-chev${isFirst ? ' open' : ''}" width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path d="M5 7l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="section-body${isFirst ? ' open' : ''}">${fieldsHTML}</div>
+    `;
+    container.appendChild(block);
+  });
+}
+
+function toggleSec(header) {
+  const body = header.nextElementSibling;
+  const chev = header.querySelector('.section-chev');
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  chev.classList.toggle('open', !isOpen);
+  header.classList.toggle('open', !isOpen);
+}
+
+function esc(str) { return (str||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function esc2(str) { return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function collectAnswers() {
+  const a = {};
+  SECTIONS.forEach(s => s.fields.forEach(f => {
+    const el = document.getElementById('f_' + f.id);
+    if (el) a[f.id] = el.value.trim();
+  }));
+  return a;
+}
+
+// ====================================================
+// Step 2: Build the AI prompt
+// ====================================================
+function buildPrompt() {
+  const a = collectAnswers();
+
+  // Check required
+  const missing = [];
+  SECTIONS.forEach(s => s.fields.forEach(f => {
+    if (f.required && !a[f.id]) missing.push(f.label);
+  }));
+
+  if (missing.length && !confirm(`Some required fields are empty:\n\n• ${missing.join('\n• ')}\n\nContinue anyway?`)) return;
+
+  const prompt = buildPromptText(a);
+  document.getElementById('promptOutput').textContent = prompt;
+
+  // Hide the success alert initially
+  document.querySelector('.alert-green').style.display = 'none';
+
+  goTo(2);
+}
+
+function buildPromptText(a) {
+  const val = (k) => a[k] || null;
+  const block = (title, ...keys) => {
+    const parts = keys.map(([label, key]) => {
+      const v = val(key);
+      return v ? `${label}:\n${v}` : null;
+    }).filter(Boolean);
+    return parts.length ? `### ${title}\n${parts.join('\n\n')}` : null;
+  };
+
+  const sections = [
+    block('Feature Overview',
+      ['Feature name', 'feature_name'],
+      ['One-line description', 'one_liner'],
+      ['Author', 'author'],
+      ['Date / quarter', 'date'],
+      ['Product area', 'product_area']),
+    block('Problem Statement',
+      ['Problem being solved', 'problem_statement'],
+      ['Who experiences this problem', 'who_has_problem'],
+      ['Current workarounds', 'current_workaround']),
+    block('Business Case',
+      ['Strategic fit / OKRs', 'strategic_fit'],
+      ['Expected business impact', 'impact'],
+      ['Why build this now', 'why_now']),
+    block('Goals & Success Metrics',
+      ['Success looks like', 'goals'],
+      ['Key metrics / KPIs', 'metrics'],
+      ['What does NOT count as success', 'anti_goals']),
+    block('Target Users',
+      ['Primary users', 'primary_users'],
+      ['Secondary users / stakeholders', 'secondary_users']),
+    block('User Stories',
+      ['Key user stories', 'user_stories']),
+    block('Proposed Solution',
+      ['High-level approach', 'solution_overview'],
+      ['Key user flows', 'key_flows'],
+      ['Design / UX notes', 'design_notes']),
+    block('Scope',
+      ['In scope (MVP)', 'in_scope'],
+      ['Out of scope', 'out_of_scope'],
+      ['Future phases', 'future_phases']),
+    block('Dependencies & Risks',
+      ['Technical dependencies', 'technical_deps'],
+      ['Team / stakeholder dependencies', 'team_deps'],
+      ['Risks & mitigations', 'risks']),
+    block('Timeline',
+      ['Key milestones', 'timeline'],
+      ['Hard deadline constraints', 'constraints']),
+    block('Open Questions',
+      ['Questions to be resolved', 'open_questions']),
+  ].filter(Boolean).join('\n\n');
+
+  return `You are a senior product manager at a B2B SaaS company. Based on the structured product information below, write a complete, professional Feature Brief in Markdown format.
+
+The brief should be:
+- Clear and well-written, ready to share with engineering, design, and senior stakeholders
+- Structured with numbered sections and clear headings
+- Substantive — expand and articulate the points provided into clear, professional prose where appropriate
+- Honest — if information is missing, note it as "TBD" rather than guessing
+
+Use this structure:
+1. Feature Overview (name, one-liner summary, author, date, product area)
+2. Problem Statement (what problem, who has it, current situation)
+3. Business Case (strategic fit, impact, why now)
+4. Goals & Success Metrics (goals, KPIs, anti-goals)
+5. Target Users (primary, secondary)
+6. User Stories
+7. Proposed Solution (approach, key flows, design notes)
+8. Scope (In Scope / Out of Scope / Future Phases)
+9. Dependencies & Risks
+10. Timeline & Milestones
+11. Open Questions
+
+---
+
+## INPUT DATA
+
+${sections}
+
+---
+
+Write the complete Feature Brief in Markdown now. Begin with a # heading for the feature name.`;
+}
+
+// ====================================================
+// Copy
+// ====================================================
+let promptText = '';
+
+function copyPrompt() {
+  const text = document.getElementById('promptOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = 'Copy prompt'; }, 2500);
+    document.querySelector('.alert-green').style.display = 'flex';
+  }).catch(() => {
+    // Fallback: select text
+    const el = document.getElementById('promptOutput');
+    const range = document.createRange();
+    range.selectNode(el);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+}
+</script>
+
+</body>
+</html>
